@@ -1,0 +1,10 @@
+{
+  "note": "Listes de départ écrites à la main pour le test, non officielles, incomplètes, à corriger. Sans codes NAFA.",
+  "metiers": [
+    { "nom": "Paysagiste", "prestations": [["Tonte de pelouse","m²"],["Taille de haie","ml"],["Pose de gazon en rouleau","m²"],["Engazonnement par semis","m²"],["Pose de clôture grillagée","ml"],["Élagage d'un arbre","unité"],["Débroussaillage","m²"],["Plantation d'une haie","ml"],["Évacuation de déchets verts","m³"],["Pose d'une terrasse en bois","m²"]],
+      "materiaux": [["Gazon en rouleau","m²"],["Semence de gazon","kg"],["Terreau","litre"],["Paillage en écorces","litre"],["Panneau de clôture grillagée rigide","unité"],["Poteau de clôture","unité"],["Béton prêt à l'emploi","kg"],["Lame de terrasse en bois","m²"],["Plant pour haie","unité"]],
+      "materiel": [["Location de motoculteur","jour"],["Location de broyeur de végétaux","jour"],["Location de tarière","jour"]] },
+    { "nom": "Plombier", "prestations": [["Remplacement d'un chauffe-eau électrique","unité"],["Pose d'un WC","unité"],["Remplacement d'un mitigeur","unité"],["Débouchage d'une canalisation","forfait"],["Recherche de fuite","forfait"],["Pose d'une douche","unité"],["Pose d'un lavabo","unité"],["Déplacement et main-d'œuvre","heure"]] },
+    { "nom": "Toiletteur pour animaux", "prestations": [["Toilettage complet petit chien","unité"],["Toilettage complet chien moyen","unité"],["Toilettage complet grand chien","unité"],["Bain et brossage chien","unité"],["Toilettage chat","unité"],["Coupe des griffes","unité"],["Épilation à la main (stripping) chien","unité"]] }
+  ]
+}

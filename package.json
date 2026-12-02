@@ -1,0 +1,9 @@
+{
+  "name": "langile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Agent de recherche de prix pour les métiers artisanaux",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "langile": "node --disable-warning=ExperimentalWarning src/cli.mjs", "api": "node --disable-warning=ExperimentalWarning src/api.mjs", "test": "node --test" }
+}

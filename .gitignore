@@ -1,0 +1,9 @@
+node_modules/
+.env
+data/*.db
+data/cle-api
+data/*.db-*
+exports/
+searxng/
+_sauvegarde_2026-11-30/
+_to_delete/
