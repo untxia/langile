@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ipPublique, verifierUrl, autoriseParRobots } from '../src/net.mjs';
+import { ipPublique, verifierUrl, autoriseParRobots, transportVerrouille } from '../src/net.mjs';
 import { htmlVersTexte, passagesAvecPrix } from '../src/texte.mjs';
 import { controler, montantsDe, montantsEnEuros, uniteDe } from '../src/verif.mjs';
 import { decouper, entreesCompletes } from '../src/extraction.mjs';
@@ -18,6 +19,21 @@ test('les adresses locales et privées sont refusées', async () => {
   for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.1.1', '169.254.169.254', '172.20.0.1', '::1', 'fe80::1', 'fd00::1', '::ffff:127.0.0.1']) assert.equal(ipPublique(ip), false, ip);
   assert.equal(ipPublique('93.184.215.14'), true);
   for (const u of ['file:///etc/passwd', 'http://localhost:11434', 'http://[::1]/', 'http://2130706433/', 'http://a:b@93.184.215.14/']) await assert.rejects(verifierUrl(u), u);
+});
+
+test('la connexion part vers l\'adresse IP vérifiée, sans nouvelle résolution DNS', async () => {
+  const recus = [];
+  const serveur = createServer((req, res) => { recus.push(req.headers.host); res.writeHead(200, { 'content-type': 'text/html' }); res.end('<p>ok</p>'); });
+  await new Promise((ok) => serveur.listen(0, '127.0.0.1', ok));
+  try {
+    const { port } = serveur.address();
+    // « site-public.invalid » ne se résout pas : la réponse prouve que seule l'IP vérifiée est utilisée.
+    const r = await transportVerrouille(new URL(`http://site-public.invalid:${port}/tarifs`), [{ address: '127.0.0.1', family: 4 }]);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('content-type'), 'text/html');
+    assert.equal(await r.text(), '<p>ok</p>');
+    assert.deepEqual(recus, [`site-public.invalid:${port}`], 'le site reçoit son propre nom dans Host');
+  } finally { serveur.close(); }
 });
 
 test('robots.txt est respecté', () => {

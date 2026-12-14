@@ -1,7 +1,9 @@
 # Moteur de recherche local, accessible uniquement depuis ce PC.
 services:
   searxng:
-    image: searxng/searxng:latest
+    # Version figée (même image que « latest » le 12/12/2026) : une mise à jour ne change rien sans que tu le décides.
+    # Pour mettre à jour : choisir une étiquette sur hub.docker.com/r/searxng/searxng/tags, la tester, puis la mettre ici.
+    image: searxng/searxng:2026.12.12-24d2ed53d
     ports:
       - "127.0.0.1:8888:8080"
     volumes:
