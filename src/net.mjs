@@ -1,6 +1,9 @@
 // Lecture de pages web : adresses publiques uniquement, avec respect de robots.txt.
 import { lookup } from 'node:dns/promises';
+import http from 'node:http';
+import https from 'node:https';
 import { BlockList, isIP } from 'node:net';
+import { Readable } from 'node:stream';
 import { CONFIG } from './config.mjs';
 
 const bloquees = new BlockList();
@@ -15,16 +18,48 @@ export function ipPublique(ip) {
   return isIP(ip) === 6 && /^[23]/.test(ip) && !ip.startsWith('2002:');
 }
 
-// Limite connue : le DNS est vérifié avant la requête, il n'est pas verrouillé pendant celle-ci.
-export async function verifierUrl(adresse) {
+// Le DNS est vérifié, puis la connexion part vers ces mêmes adresses IP (transportVerrouille) :
+// un site ne peut pas répondre une adresse publique au contrôle puis une adresse locale à la connexion.
+async function resoudre(adresse) {
   const u = new URL(adresse);
   if (!['http:', 'https:'].includes(u.protocol)) throw new Error('Seules les adresses http et https sont autorisées');
   if (u.username || u.password) throw new Error('Adresse avec identifiants refusée');
   const hote = u.hostname.replace(/^\[|\]$/g, '');
-  const ips = isIP(hote) ? [{ address: hote }] : await lookup(hote, { all: true });
+  const ips = isIP(hote) ? [{ address: hote, family: isIP(hote) }] : await lookup(hote, { all: true });
   if (!ips.length || !ips.every((i) => ipPublique(i.address))) throw new Error('Adresse locale ou privée refusée');
-  return u;
+  return { u, ips };
 }
+
+export async function verifierUrl(adresse) {
+  return (await resoudre(adresse)).u;
+}
+
+/** GET vers les adresses IP déjà vérifiées (aucune nouvelle résolution DNS) ; renvoie une Response comme fetch. */
+export function transportVerrouille(u, ips, signal) {
+  const choisir = (hote, options, rappel) => {
+    if (options?.all) return rappel(null, ips.map((i) => ({ address: i.address, family: i.family || isIP(i.address) })));
+    return rappel(null, ips[0].address, ips[0].family || isIP(ips[0].address));
+  };
+  return new Promise((resoudrePromesse, rejeter) => {
+    const req = (u.protocol === 'https:' ? https : http).get(u, {
+      lookup: choisir, agent: false, signal, headers: { 'user-agent': CONFIG.agent, 'accept-encoding': 'identity' },
+    }, (res) => {
+      const statut = res.statusCode ?? 0;
+      const entetes = new Headers();
+      for (const [cle, valeur] of Object.entries(res.headers)) for (const v of [].concat(valeur ?? [])) entetes.append(cle, v);
+      const sansCorps = [204, 205, 304].includes(statut);
+      if (sansCorps) res.resume();
+      try {
+        resoudrePromesse(new Response(sansCorps ? null : Readable.toWeb(res), { status: statut, headers: entetes }));
+      } catch (e) { res.destroy(); rejeter(e); }
+    });
+    req.on('error', rejeter);
+  });
+}
+
+// Remplaçable pour les tests de bout en bout (faux réseau) : aucune autre utilisation.
+let transport = transportVerrouille;
+export function definirTransport(fonction) { transport = fonction; }
 
 async function lireCorps(reponse) {
   const morceaux = [];
@@ -41,10 +76,11 @@ async function lireCorps(reponse) {
 async function requete(adresse, avantChaqueAdresse) {
   let url = adresse;
   for (let saut = 0; saut < 5; saut++) {
-    const u = await verifierUrl(url);
+    const { u, ips } = await resoudre(url);
     if (avantChaqueAdresse) await avantChaqueAdresse(u);
-    const r = await fetch(u, { redirect: 'manual', headers: { 'user-agent': CONFIG.agent }, signal: AbortSignal.timeout(CONFIG.delaiMs) });
+    const r = await transport(u, ips, AbortSignal.timeout(CONFIG.delaiMs));
     if (r.status >= 300 && r.status < 400 && r.headers.get('location')) {
+      await r.body?.cancel();  // ferme la connexion de la page de redirection
       url = new URL(r.headers.get('location'), u).href;
       continue;
     }
